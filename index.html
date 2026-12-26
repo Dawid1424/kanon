@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qJ769HbzbIawwF1+yTUoxXcm6QtkOlrv1k72MKyT0Kg=' 'sha256-dVQZmcB8ZhT/mLVlkOWHAGnYA+5EzKJQSEO3yoe+uqw='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rOV3PL7gBft8K/MP464s1vtH+StzJYkAxepXeTtCMDs=' 'sha256-2asWRhHPSdEQsr5jxiXmsFjmdJ3vR5uSHhmuaZgHE88='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
 <title>Kanon psychologa</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
@@ -232,7 +232,9 @@ section.v{display:grid;gap:16px}
     <div class="row"><span>Dzienny cel</span><div class="seg" id="cel" role="group" aria-label="Dzienny cel"></div></div>
     <p class="dim sm" id="tempo"></p>
     <h2 style="margin-top:14px">Połączenia</h2>
-    <div class="kp-pol"><h3>Baza na tym urządzeniu</h3><p class="dim sm" id="kp-baza-stan" role="status"></p></div>
+    <div class="kp-pol"><h3>Aplikacja na tym urządzeniu</h3><p class="dim sm" id="kp-baza-stan" role="status"></p>
+      <p class="dim sm">Wersja z 26 grudnia 2026, 22:02. <span id="kp-wersja-stan" role="status"></span></p>
+      <div><button class="txt sm" type="button" id="kp-nowsza">Sprawdź, czy jest nowsza</button></div></div>
     <div class="kp-pol" id="kp-post"><h3>Wspólne postępy na iPhonie i iPadzie</h3><p class="dim sm" id="kp-post-stan" role="status"></p>
       <form id="kp-post-form">
         <details><summary>Skąd wziąć klucz do postępów</summary><ol class="sm">
@@ -606,17 +608,34 @@ function podepnij() {
     $('kp-' + n + '-usun').onclick = async z => { const g = z.currentTarget; if (!g.dataset.pewne) { g.dataset.pewne = 1; g.textContent = 'Na pewno rozłączyć?'; setTimeout(() => { delete g.dataset.pewne; g.textContent = 'Rozłącz' }, 5000); return } delete g.dataset.pewne; g.textContent = 'Rozłącz'; await usun(); $('kp-' + n + '-kom').textContent = ''; delete $('kp-' + n + '-form').dataset.o; rysuj() };
   };
   $('kp-bez-b').onclick = () => { if (pamiecZla) { location.reload(); return } if (token) { $('kp-post-form').dataset.o = 1; rysuj() } K.idz?.('postepy'); $('kp-post').scrollIntoView({ block: 'start' }) };
+  $('kp-nowsza').onclick = () => sprawdzWersje(true);
   f('post', zapiszToken, OPIS, async () => { token = ''; bladS = ''; ostatnio = 0; await inne.set('token', null); await inne.set('ostatnio', null) });
   f('eksp', zapiszKlucz, OPE, async () => { klucz = ''; await inne.set('klucz', null); K.odNowaClaude?.() });
   rysuj();
 }
 
-/* ---------- działanie bez internetu i nowe wersje ---------- */
-if ('serviceWorker' in navigator && /^https:$|^http:$/.test(location.protocol)) addEventListener('load', async () => {
-  const byl = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (byl) K.alarm?.('Jest nowa wersja aplikacji.', 'Wczytaj ją', () => location.reload(), 'chwila') });
-  try { const r = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); let u = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - u > 3600000) { u = Date.now(); r.update().catch(() => { }) } }) } catch { }
-});
+/* ---------- działanie bez internetu i nowe wersje ----------
+   nowa wersja pobiera się w tle; tuż po otwarciu aplikacja wczytuje ją sama, a później tylko o niej mówi, nigdy w trakcie pytań */
+let rejestr = null, jestNowa = false, otwarte = Date.now(), sprawdzane = Date.now();
+function pokazNowa() {
+  if (!jestNowa) return; if (!K.wolna?.()) { setTimeout(pokazNowa, 1500); return }
+  let b = 0; try { b = +sessionStorage.getItem('kp-odswiezone') || 0 } catch { }
+  if (K.naStarcie?.() && Date.now() - otwarte < 30000 && Date.now() - b > 120000) { try { sessionStorage.setItem('kp-odswiezone', Date.now()) } catch { } location.reload(); return }
+  K.alarm?.('Jest nowa wersja aplikacji.', 'Wczytaj ją', () => location.reload()); wersjaStan('Nowa wersja jest gotowa. Zamknij i otwórz aplikację albo dotknij „Wczytaj ją”.');
+}
+const wersjaStan = t => { const e = $('kp-wersja-stan'); if (e) e.textContent = t };
+async function sprawdzWersje(glosno) {
+  if (glosno) wersjaStan('Sprawdzam…'); if (!rejestr) { if (glosno) wersjaStan('Nie mogę sprawdzić. Zamknij aplikację i otwórz ją ponownie z internetem.'); return }
+  sprawdzane = Date.now(); try { await rejestr.update() } catch { if (glosno) wersjaStan(navigator.onLine ? 'Nie udało się sprawdzić. Spróbuj za kilka minut.' : 'Sprawdzę, gdy będzie internet.'); return }
+  if (!glosno || jestNowa) return; const w = rejestr.installing ?? rejestr.waiting; if (!w) { wersjaStan('Masz najnowszą wersję.'); return }
+  wersjaStan('Pobieram nową wersję…'); w.addEventListener('statechange', () => { if (w.state === 'redundant' && !jestNowa) wersjaStan('Nowa wersja jeszcze się nie pobrała. Spróbuj za kilka minut.') });
+}
+if ('serviceWorker' in navigator && /^https:$|^http:$/.test(location.protocol)) {
+  const byl = !!navigator.serviceWorker.controller; // bez poprzedniej wersji to pierwsza instalacja, a nie aktualizacja
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (byl) { jestNowa = true; pokazNowa() } });
+  addEventListener('load', async () => { try { rejestr = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }) } catch { } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; otwarte = Date.now(); if (Date.now() - sprawdzane > 600000) sprawdzWersje() });
+}
 const BL = { bez_sieci: 'Wyszukiwanie w internecie jest wyłączone na twoim koncie Claude Console. Odznacz „Szukaj też w internecie” i wyślij pytanie jeszcze raz.', przegladarka: 'To konto Claude Console nie pozwala łączyć się z przeglądarki.', zakres: 'Klucz eksperta działa dla całej organizacji. Utwórz nowy i w polu Scope wybierz workspace „Default”.', zly_klucz: 'Claude nie przyjął klucza: mógł wygasnąć albo zostać usunięty. Wklej nowy w zakładce Postępy, w części „Połączenia”.', srodki: 'Na koncie Claude Console nie ma teraz środków. Miesięczna pula z planu odnawia się co miesiąc. Reszta aplikacji działa bez niej.', rate_limited: 'Za dużo pytań naraz. Spróbuj za minutę.', przeciazony: 'Claude jest teraz przeciążony. Spróbuj za chwilę.', siec: 'Połączenie z Claude się urwało. Sprawdź internet i spróbuj jeszcze raz.' };
 async function naUrzadzeniu(pliki) { // czy bez internetu naprawdę zadziała: wszystkie pliki bazy w pamięci i skorupa aplikacji w schowku
   const maPliki = () => new Promise(ok => { const r = indexedDB.open('kanon', 1); r.onerror = r.onblocked = () => ok(false); r.onsuccess = () => { try { const d = r.result, q = d.transaction('pliki').objectStore('pliki').getAllKeys(); q.onsuccess = () => { ok(pliki.every(p => q.result.includes(p))); d.close() }; q.onerror = () => ok(false) } catch { ok(false) } } });
@@ -1229,7 +1248,7 @@ addEventListener('popstate',()=>{if(!straz)return;straz=false;
   else{history.back();return}
   pilnuj()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;ruszyl();czuwaj();if(czeka())wyslijWszystko();if(!ses&&(widok==='dzis'||widok==='postepy'))rys()});
-KP.K.zajete=i=>i?!!(wait[i]||busy[i]):czeka()||Object.values(busy).some(Boolean);KP.K.alarm=alarm;KP.K.idz=idz;KP.K.odNowaClaude=()=>{sampleBy=false;ustalClaude()};
+KP.K.zajete=i=>i?!!(wait[i]||busy[i]):czeka()||Object.values(busy).some(Boolean);KP.K.alarm=alarm;KP.K.idz=idz;KP.K.wolna=()=>S.gotowe&&!ses&&!ctl;KP.K.naStarcie=()=>widok==='dzis'&&!$('e-pole').value;KP.K.odNowaClaude=()=>{sampleBy=false;ustalClaude()};
 KP.podepnij();
 KP.start(()=>{
   baza().then(()=>{rys();return wiedza()}).then(()=>KP.baza(W.blad?'Pytania są na tym urządzeniu, ale bazy wiedzy nie udało się pobrać.':`Cała baza jest na tym urządzeniu: ${mods.length} rozdziałów i ${pyt(lista.q.length)}.`,['baza/spis.json',...[...spis.moduly,...(spis.wiedza??[])].map(m=>m.plik)])).catch(()=>{$('h-tytul').textContent='Nie udało się wczytać pytań';$('h-opis').textContent='Sprawdź połączenie z internetem i otwórz aplikację ponownie.'});
