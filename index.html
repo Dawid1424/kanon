@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rOV3PL7gBft8K/MP464s1vtH+StzJYkAxepXeTtCMDs=' 'sha256-2asWRhHPSdEQsr5jxiXmsFjmdJ3vR5uSHhmuaZgHE88='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4U14AxQREzmZeugpHTziB38wuHCvnofi3RyrSDneuZY=' 'sha256-2asWRhHPSdEQsr5jxiXmsFjmdJ3vR5uSHhmuaZgHE88='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
 <title>Kanon psychologa</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
@@ -233,7 +233,7 @@ section.v{display:grid;gap:16px}
     <p class="dim sm" id="tempo"></p>
     <h2 style="margin-top:14px">Połączenia</h2>
     <div class="kp-pol"><h3>Aplikacja na tym urządzeniu</h3><p class="dim sm" id="kp-baza-stan" role="status"></p>
-      <p class="dim sm">Wersja z 26 grudnia 2026, 22:02. <span id="kp-wersja-stan" role="status"></span></p>
+      <p class="dim sm">Wersja z 26 grudnia 2026, 22:44. <span id="kp-wersja-stan" role="status"></span></p>
       <div><button class="txt sm" type="button" id="kp-nowsza">Sprawdź, czy jest nowsza</button></div></div>
     <div class="kp-pol" id="kp-post"><h3>Wspólne postępy na iPhonie i iPadzie</h3><p class="dim sm" id="kp-post-stan" role="status"></p>
       <form id="kp-post-form">
@@ -420,9 +420,11 @@ const kolekcja = {
 };
 // jedno okno na urządzenie liczy pod jego nazwą; drugie (np. karta Safari na iPadzie) dostaje własną, żeby liczniki się nie nakładały
 const jedyne = async () => { if (!navigator.locks) return true; for (let i = 0; i < 3; i++) { const j = await new Promise(ok => navigator.locks.request('kanon-okno', { ifAvailable: true }, l => { ok(!!l); return l ? new Promise(() => { }) : undefined }).catch(() => ok(true))); if (j) return true; await new Promise(ok => setTimeout(ok, 250)) } return false };
+// iPhone też przedstawia się jako „like Mac OS X”, dlatego sprawdzam go pierwszego; iPad udaje komputer Mac, ale ma dotyk
+const sprzet = (u = navigator.userAgent) => /iPhone|iPod/.test(u) ? 'iPhone' : /iPad/.test(u) || /Macintosh/.test(u) && navigator.maxTouchPoints > 1 ? 'iPad' : 'komputer';
 async function wczytaj() {
   try {
-    ja = await inne.get('urzadzenie'); if (!ja) { ja = (/iPad/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'komputer') + '-' + los(); await inne.set('urzadzenie', ja) }
+    ja = await inne.get('urzadzenie') ?? ''; const n = sprzet(); if (ja.split('-')[0] !== n) { ja = n + '-' + (ja.split('-')[1] ?? los()); await inne.set('urzadzenie', ja) }
     const [k, w] = await Promise.all([op('dok', 'readonly', s => s.getAllKeys()), op('dok', 'readonly', s => s.getAll())]); k.forEach((id, i) => { D[id] = { ...pusty(), ...w[i] } });
     token = await inne.get('token') ?? ''; klucz = await inne.get('klucz') ?? ''; ostatnio = await inne.get('ostatnio') ?? 0;
   } catch { pamiecZla = zlyStart = true; ja = 'awaria-' + los() }
@@ -563,7 +565,7 @@ async function odblokuj(haslo) {
   szyfr = k; await inne.set('szyfr', k);
 }
 const samodzielna = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-const jablko = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+const jablko = sprzet() !== 'komputer';
 async function start(dalej) {
   const e = $('kp-start');
   try { szyfr = await inne.get('szyfr') ?? null } catch { // telefon nie oddaje pamięci aplikacji: hasło nic tu nie zmieni, pomaga ponowne otwarcie
