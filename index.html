@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-R65sXW5KezFFQJdA3qKKGyQYLN9CdLfjtgNqjEDmT90=' 'sha256-xJR+JFKDMiR9p8bJnGIX/vCUnPVUKjUi8JP0gHPJFQ4='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bBuApsxgdHmlQKzj0hVu+DXNAuLNGtZxA0VD9ZhrLVA=' 'sha256-A3NTu7eripviS66QQz5jq9+ZOmexqkwK759yl2WisQM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
 <title>Kanon psychologa</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
@@ -146,6 +146,7 @@ section.v{display:grid;gap:16px}
 <main class="w">
   <div class="note" id="alarm" hidden role="status"></div>
   <section class="v" id="v-dzis">
+    <div class="note" id="kp-bez" hidden style="margin:0"><span id="kp-bez-t"></span><button type="button" id="kp-bez-b">Połącz postępy</button></div>
     <h2>Ćwicz wybrany temat</h2>
     <p class="dim">To dodatek do codziennego zestawu, gdy chcesz poćwiczyć coś konkretnego. Zaznacz tematy i wybierz sposób.</p>
     <div id="tematy"><p class="dim">Wczytuję bazę pytań…</p></div>
@@ -226,7 +227,7 @@ section.v{display:grid;gap:16px}
     <p class="dim sm" id="tempo"></p>
     <h2 style="margin-top:14px">Połączenia</h2>
     <div class="kp-pol"><h3>Baza na tym urządzeniu</h3><p class="dim sm" id="kp-baza-stan" role="status"></p></div>
-    <div class="kp-pol"><h3>Wspólne postępy na iPhonie i iPadzie</h3><p class="dim sm" id="kp-post-stan" role="status"></p>
+    <div class="kp-pol" id="kp-post"><h3>Wspólne postępy na iPhonie i iPadzie</h3><p class="dim sm" id="kp-post-stan" role="status"></p>
       <form id="kp-post-form">
         <details><summary>Skąd wziąć klucz do postępów</summary><ol class="sm">
           <li>Otwórz <a href="https://github.com/settings/personal-access-tokens/new?name=Kanon+psychologa&amp;description=Zapis+postepow+z+aplikacji&amp;expires_in=none&amp;contents=write" target="_blank" rel="noopener">stronę nowego klucza w GitHubie</a>. Nazwa i uprawnienia są już wpisane.</li>
@@ -240,9 +241,10 @@ section.v{display:grid;gap:16px}
     <div class="kp-pol"><h3>Ekspert Claude</h3><p class="dim sm" id="kp-eksp-stan" role="status"></p>
       <form id="kp-eksp-form">
         <details><summary>Skąd wziąć klucz do eksperta</summary><ol class="sm">
-          <li>W przeglądarce, w ustawieniach konta <a href="https://claude.ai/settings/billing" target="_blank" rel="noopener">claude.ai, część Billing</a>, odbierz miesięczną pulę API ze swojego planu i połącz ją z kontem Claude Console.</li>
-          <li>W Claude Console otwórz <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys</a> i utwórz klucz.</li>
-          <li>Skopiuj klucz i wklej go tutaj. Na drugim urządzeniu wklej ten sam.</li></ol></details>
+          <li>W przeglądarce otwórz <a href="https://claude.ai/settings/billing" target="_blank" rel="noopener">claude.ai, Settings, Billing</a>. W części „API credits” wybierz „Link organization”, wskaż swoje konto Claude Console albo utwórz nowe i potwierdź.</li>
+          <li>Otwórz <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys w Claude Console</a> i wybierz „Create key”. Jeśli pojawi się wybór sposobu połączenia, wybierz „Somewhere else”.</li>
+          <li>W polu „Linked account” wybierz siebie, a w polu „Scope” workspace „Default”.</li>
+          <li>Skopiuj klucz. Konsola pokazuje go tylko raz. Wklej go tutaj, a na drugim urządzeniu wklej ten sam.</li></ol></details>
         <div class="pole"><label for="kp-eksp-pole">Klucz do Claude (zaczyna się od sk-ant-)</label><input id="kp-eksp-pole" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
         <p class="kp-kom" id="kp-eksp-kom" role="status"></p><button class="go" type="submit">Połącz eksperta</button>
       </form>
@@ -295,9 +297,15 @@ let bazaP = null;
 const otworz = () => bazaP ??= new Promise((ok, nie) => {
   const r = indexedDB.open('kanon-konto', 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('dok'); r.result.createObjectStore('inne') };
-  r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result) }; r.onerror = () => nie(r.error); r.onblocked = () => nie(kod('blokada'));
+  r.onsuccess = () => { const d = r.result; d.onclose = () => { bazaP = null }; d.onversionchange = () => { bazaP = null; d.close() }; ok(d) }; r.onerror = () => nie(r.error); r.onblocked = () => nie(kod('blokada'));
 }).catch(e => { bazaP = null; throw e });
-const op = async (sklep, tryb, f) => { const d = await otworz(); return new Promise((ok, nie) => { const t = d.transaction(sklep, tryb), q = f(t.objectStore(sklep)); let w; if (q) q.onsuccess = () => { w = q.result }; t.oncomplete = () => ok(w); t.onerror = t.onabort = () => nie(t.error) }) };
+async function op(sklep, tryb, f, drugi) {
+  const d = await otworz();
+  try { return await new Promise((ok, nie) => { const t = d.transaction(sklep, tryb), q = f(t.objectStore(sklep)); let w; if (q) q.onsuccess = () => { w = q.result }; t.oncomplete = () => ok(w); t.onerror = t.onabort = () => nie(t.error ?? kod('pamiec')) }) }
+  catch (e) { // iPhone potrafi zerwać połączenie z pamięcią, gdy aplikacja długo leży w tle: otwieram je na nowo i powtarzam
+    if (drugi) throw e; bazaP = null; try { d.close() } catch { } return op(sklep, tryb, f, true);
+  }
+}
 const inne = { get: k => op('inne', 'readonly', s => s.get(k)), set: (k, v) => op('inne', 'readwrite', s => v == null ? s.delete(k) : s.put(v, k)) };
 
 /* ---------- dokumenty, które da się zlać z dwóch urządzeń bez gubienia odpowiedzi ----------
@@ -316,13 +324,14 @@ function jednostki(id, o, f) { // rozkłada zmianę na najmniejsze części, kt�
     else f([a], v);
   }
 }
+const wid = {}; // liczby dnia, które aplikacja ma teraz na ekranie
 const suma = m => Object.values(m ?? {}).reduce((s, x) => s + x, 0);
 const zlacz = (a, b) => { if (!obiekt(a) || !obiekt(b)) return klon(b); const o = { ...a }; for (const k in b) o[k] = zlacz(a[k], b[k]); return o };
 function zmien(d, id, patch) {
   const t = teraz();
   jednostki(id, patch, (p, v) => {
     const s = p.join(S);
-    if (licznik(id, p)) { const m = d.l[s] ??= {}, r = (+v || 0) - suma(m); if (r) m[ja] = (m[ja] ?? 0) + r; return }
+    if (licznik(id, p)) { const m = d.l[s] ??= {}, w = wid[id] ??= {}, n = +v || 0, r = n - (w[s] ?? suma(m)); if (r > 0) m[ja] = (m[ja] ?? 0) + r; w[s] = n; return } // liczy się przyrost względem tego, co aplikacja widziała, i tylko w górę
     const st = d.u[s]?.[0]; d.u[s] = [zlacz(st, v), t];
   });
 }
@@ -345,7 +354,11 @@ function odczyt(tekst) { const o = JSON.parse(tekst), d = pusty(); d.x = o.x || 
 const D = {}; let L = [], rewizja = {}, brudne = {}, gotowe = null;
 const zachowaj = id => op('dok', 'readwrite', s => s.put({ u: D[id].u, l: D[id].l, x: D[id].x }, id));
 const migawka = id => ({ id, exists: jest(D[id]), data: () => jest(D[id]) ? wartosc(D[id]) : undefined, metadata: { fromCache: false, hasPendingWrites: false } });
-const oglos = L0 => { const docs = L0.filter(i => jest(D[i])).map(migawka); for (const f of L) f({ docs, metadata: { fromCache: false } }) };
+const oglos = L0 => { if (!K.zajete?.()) for (const i of L0) delete wid[i]; const docs = L0.filter(i => jest(D[i])).map(migawka); for (const f of L) f({ docs, metadata: { fromCache: false } }) };
+function popraw(id, v) { // aplikacja liczyła od nieaktualnej liczby: dostaje z powrotem właściwą
+  let r = false; jednostki(id, v, (p, x) => { if (licznik(id, p) && suma(D[id].l[p.join(S)]) !== x) r = true });
+  if (r) setTimeout(async () => { await wolne(); oglos([id]) }, 0);
+}
 async function wczytaj() {
   await otworz(); ja = await inne.get('urzadzenie'); if (!ja) { ja = (/iPad/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'komputer') + '-' + Math.random().toString(36).slice(2, 7); await inne.set('urzadzenie', ja) }
   const d = await otworz();
@@ -356,11 +369,11 @@ const dotknij = async id => { rewizja[id] = (rewizja[id] ?? 0) + 1; await zachow
 const kolekcja = {
   doc: id => ({
     get: async () => migawka(id),
-    set: async v => { D[id] ??= pusty(); zmien(D[id], id, v); await dotknij(id) },
-    update: async v => { if (!jest(D[id])) throw kod('invalid_argument'); zmien(D[id], id, v); await dotknij(id) },
+    set: async v => { D[id] ??= pusty(); zmien(D[id], id, v); await dotknij(id); popraw(id, v) },
+    update: async v => { if (!jest(D[id])) throw kod('invalid_argument'); zmien(D[id], id, v); await dotknij(id); popraw(id, v) },
     delete: async () => { const d = D[id] ??= pusty(); d.x = teraz(); d.u = {}; d.l = {}; await dotknij(id) },
   }),
-  onSnapshot: f => { L.push(f); pierwsze().then(() => f({ docs: Object.keys(D).filter(i => jest(D[i])).map(migawka), metadata: { fromCache: false } })); return () => { L = L.filter(x => x !== f) } },
+  onSnapshot: f => { let zyje = true; pierwsze().then(() => { if (!zyje) return; L.push(f); f({ docs: Object.keys(D).filter(i => jest(D[i])).map(migawka), metadata: { fromCache: false } }) }); return () => { zyje = false; L = L.filter(x => x !== f) } },
 };
 // pierwszy odczyt czeka chwilę na postępy z drugiego urządzenia, żeby „Kontynuuj” było od razu właściwe
 const pierwsze = async () => { await gotowe; if (token && navigator.onLine) await Promise.race([zsynchronizuj(), new Promise(ok => setTimeout(ok, 3500))]) };
@@ -409,7 +422,7 @@ function zsynchronizuj() {
   })();
 }
 function zaplanuj(za) { if (!token) { rysuj(); return } const t = Date.now(); odKiedy ||= t; clearTimeout(tik); tik = setTimeout(zsynchronizuj, za || Math.max(500, Math.min(20000, odKiedy + 60000 - t))); }
-document.addEventListener('visibilitychange', () => { if (!token) return; if (!document.hidden) zsynchronizuj(); else if (Object.keys(brudne).length) zsynchronizuj() });
+document.addEventListener('visibilitychange', () => { if (!token) return; if (!document.hidden) zsynchronizuj().then(ok => { if (!ok && !document.hidden && navigator.onLine) zsynchronizuj() }); else if (Object.keys(brudne).length) zsynchronizuj() });
 addEventListener('online', () => zsynchronizuj());
 setInterval(() => { if (!document.hidden && navigator.onLine) zsynchronizuj() }, 120000);
 
@@ -417,7 +430,7 @@ setInterval(() => { if (!document.hidden && navigator.onLine) zsynchronizuj() },
 const API = 'https://api.anthropic.com/v1/', MODEL = 'claude-opus-5-6';
 let klucz = '';
 const nagl = k => ({ 'x-api-key': k ?? klucz, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' });
-async function bladApi(r) { let m = ''; try { m = (await r.json())?.error?.message ?? '' } catch { } return kod(/credit balance|billing|spend|usage limit/i.test(m) ? 'srodki' : r.status === 401 ? 'zly_klucz' : r.status === 403 ? 'zly_klucz' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'przeciazony' : 'blad', undefined) }
+async function bladApi(r) { let m = ''; try { m = (await r.json())?.error?.message ?? '' } catch { } return kod(/credit balance|billing|spend|usage limit/i.test(m) ? 'srodki' : /CORS/i.test(m) ? 'przegladarka' : r.status === 400 && /workspace/i.test(m) ? 'zakres' : r.status === 401 ? 'zly_klucz' : r.status === 403 ? 'zly_klucz' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'przeciazony' : 'blad', undefined) }
 async function tura(cialo, signal, naTekst) {
   let r; try { r = await fetch(API + 'messages', { method: 'POST', headers: nagl(), body: JSON.stringify({ ...cialo, stream: true }), signal }) } catch (e) { throw kod(signal?.aborted ? 'cancelled' : 'siec') }
   if (!r.ok) throw await bladApi(r);
@@ -456,14 +469,14 @@ const sample = (tury, o = {}) => rozmowa(typeof tury === 'string' ? [{ role: 'us
 sample.limits = async () => ({ maxPromptBytes: 262144, webSearch: true });
 sample.json = async p => { const t = (await rozmowa([{ role: 'user', content: p }], {}, { effort: 'low', max: 6000 })).text; try { return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) } catch { throw kod('invalid_json') } };
 
-window.claude = { use: async n => { if (n === 'sample') { await gotowe; return klucz ? sample : null } try { await (gotowe ??= wczytaj()) } catch { gotowe = Promise.resolve(); return null } return { db: { collection: () => kolekcja }, user: { id: async () => 'ja' } }[n] ?? null } };
+window.claude = { use: async n => { if (n === 'sample') { await gotowe; return klucz ? sample : null } try { await (gotowe ??= wczytaj().then(() => { wczytane = true; rysuj() })) } catch { gotowe = Promise.resolve(); return null } return { db: { collection: () => kolekcja }, user: { id: async () => 'ja' } }[n] ?? null } };
 
 /* ---------- baza zaszyfrowana hasłem ---------- */
 let szyfr = null;
 const zB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 const otworzPlik = async (b, k) => { const u = new Uint8Array(b), j = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, k, u.subarray(12)); return new Response(new Blob([j]).stream().pipeThrough(new DecompressionStream('gzip'))).json() };
 async function plik(url, szybko) { // szybko: jest już kopia w telefonie, więc przy słabej sieci nie ma na co czekać
-  const r = await fetch(url.replace(/\.json$/, '.bin'), { cache: 'no-cache', signal: AbortSignal.timeout(szybko ? 3500 : 90000) }); if (!r.ok) throw new Error(r.status); return otworzPlik(await r.arrayBuffer(), szyfr);
+  const r = await fetch(url.replace(/\.json$/, '.bin'), { cache: 'no-cache', signal: AbortSignal.timeout(!szybko ? 90000 : /spis/.test(url) ? 3500 : 20000) }); if (!r.ok) throw new Error(r.status); return otworzPlik(await r.arrayBuffer(), szyfr);
 }
 const uprosc = h => h.normalize('NFC').trim().toLowerCase().replace(/[\s–—-]+/g, '-');
 async function odblokuj(haslo) {
@@ -492,12 +505,14 @@ async function start(dalej) {
 
 /* ---------- ustawienia: połączenia ---------- */
 const kiedy = t => { const d = new Date(t), g = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? 'dziś o ' + g : d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }) + ', ' + g };
-let stanBazy = '';
+let stanBazy = '', wczytane = false; const TRWALE = ['klucz', 'prawa', 'brak', 'publiczne'];
 function rysuj() {
   const p = $('kp-post-stan'); if (!p) return; const cz = Object.keys(brudne).length;
   $('kp-baza-stan').textContent = stanBazy || 'Pobieram bazę na to urządzenie. Nie zamykaj jeszcze aplikacji.';
   p.textContent = !token ? 'Zapisują się tylko na tym urządzeniu.' : bladS ? OPIS[bladS] ?? OPIS.serwer : trwa && !ostatnio ? 'Łączę…' : cz ? 'Połączone. Ostatnie odpowiedzi wyślę za chwilę.' : ostatnio ? 'Połączone. Zapisane ' + kiedy(ostatnio) + '.' : 'Połączone.';
-  p.className = 'sm ' + (token && bladS && !['siec', 'limit', 'konflikt', 'serwer'].includes(bladS) ? 'kp-zle' : 'dim');
+  p.className = 'sm ' + (token && TRWALE.includes(bladS) ? 'kp-zle' : 'dim');
+  const zly = !!token && TRWALE.includes(bladS); $('kp-bez').hidden = !wczytane || !!token && !zly;
+  $('kp-bez-t').textContent = zly ? 'Postępy przestały zapisywać się na wspólnym koncie, bo klucz już nie działa. Na tym urządzeniu są bezpieczne.' : 'Postępy z drugiego urządzenia i z wcześniejszej wersji zobaczysz po wklejeniu klucza.'; $('kp-bez-b').textContent = zly ? 'Popraw klucz' : 'Połącz postępy';
   $('kp-eksp-stan').textContent = klucz ? 'Połączony. Klucz jest zapisany tylko na tym urządzeniu.' : 'Niepołączony.';
   for (const [n, w] of [['post', token], ['eksp', klucz]]) { $('kp-' + n + '-form').hidden = !!w && !$('kp-' + n + '-form').dataset.o; $('kp-' + n + '-zmien').hidden = $('kp-' + n + '-usun').hidden = !w }
 }
@@ -506,13 +521,14 @@ async function zapiszToken(t) {
   token = t; glowa = null; znane = {}; await inne.set('token', t); for (const id in D) brudne[id] = 1; await inne.set('brudne', brudne); bladS = ''; if (!await zsynchronizuj() && bladS) throw kod(bladS);
 }
 async function zapiszKlucz(k) { let r; try { r = await fetch(API + 'models?limit=1', { headers: nagl(k) }) } catch { throw kod('siec') } if (!r.ok) throw await bladApi(r); klucz = k; await inne.set('klucz', k); K.odNowaClaude?.() }
-const OPE = { zly_klucz: 'Claude nie przyjął tego klucza. Skopiuj go jeszcze raz w całości.', siec: 'Brak połączenia z Claude. Spróbuj, gdy będzie internet.', srodki: 'Klucz działa, ale na koncie Claude Console nie ma środków. Dołącz do niego miesięczną pulę z planu.' };
+const OPE = { przegladarka: 'To konto Claude Console nie pozwala łączyć się z przeglądarki. Utwórz klucz w innej organizacji.', zakres: 'Ten klucz działa dla całej organizacji. Utwórz nowy i w polu Scope wybierz workspace „Default”.', zly_klucz: 'Claude nie przyjął tego klucza. Skopiuj go jeszcze raz w całości.', siec: 'Brak połączenia z Claude. Spróbuj, gdy będzie internet.', srodki: 'Klucz działa, ale na koncie Claude Console nie ma środków. Dołącz do niego miesięczną pulę z planu.' };
 function podepnij() {
   const f = (n, zap, op, usun) => {
     $('kp-' + n + '-form').onsubmit = async z => { z.preventDefault(); const p = $('kp-' + n + '-pole'), k = $('kp-' + n + '-kom'), b = z.target.querySelector('button'), w = p.value.replace(/\s+/g, ''); if (!w) { k.textContent = 'Wklej najpierw klucz.'; return } b.disabled = true; k.textContent = 'Sprawdzam…'; try { await zap(w); p.value = ''; k.textContent = ''; delete z.target.dataset.o } catch (x) { k.textContent = op[x.code] ?? 'Nie udało się. Spróbuj jeszcze raz.' } b.disabled = false; rysuj() };
     $('kp-' + n + '-zmien').onclick = () => { const x = $('kp-' + n + '-form'); x.dataset.o ? delete x.dataset.o : x.dataset.o = 1; rysuj() };
     $('kp-' + n + '-usun').onclick = async () => { await usun(); $('kp-' + n + '-kom').textContent = ''; delete $('kp-' + n + '-form').dataset.o; rysuj() };
   };
+  $('kp-bez-b').onclick = () => { if (token) { $('kp-post-form').dataset.o = 1; rysuj() } K.idz?.('postepy'); $('kp-post').scrollIntoView({ block: 'start' }) };
   f('post', zapiszToken, OPIS, async () => { token = ''; bladS = ''; ostatnio = 0; await inne.set('token', null); await inne.set('ostatnio', null) });
   f('eksp', zapiszKlucz, OPE, async () => { klucz = ''; await inne.set('klucz', null); K.odNowaClaude?.() });
   rysuj();
@@ -524,7 +540,7 @@ if ('serviceWorker' in navigator && /^https:$|^http:$/.test(location.protocol)) 
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (byl) K.alarm?.('Jest nowa wersja aplikacji.', 'Wczytaj ją', () => location.reload(), 'chwila') });
   try { const r = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); let u = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - u > 3600000) { u = Date.now(); r.update().catch(() => { }) } }) } catch { }
 });
-const BL = { zly_klucz: 'Claude nie przyjął klucza. Sprawdź go w zakładce Postępy, w części „Połączenia”.', srodki: 'Na koncie Claude Console nie ma teraz środków. Miesięczna pula z planu odnawia się co miesiąc. Reszta aplikacji działa bez niej.', rate_limited: 'Za dużo pytań naraz. Spróbuj za minutę.', przeciazony: 'Claude jest teraz przeciążony. Spróbuj za chwilę.', siec: 'Połączenie z Claude się urwało. Sprawdź internet i spróbuj jeszcze raz.' };
+const BL = { przegladarka: 'To konto Claude Console nie pozwala łączyć się z przeglądarki.', zakres: 'Klucz eksperta działa dla całej organizacji. Utwórz nowy i w polu Scope wybierz workspace „Default”.', zly_klucz: 'Claude nie przyjął klucza. Sprawdź go w zakładce Postępy, w części „Połączenia”.', srodki: 'Na koncie Claude Console nie ma teraz środków. Miesięczna pula z planu odnawia się co miesiąc. Reszta aplikacji działa bez niej.', rate_limited: 'Za dużo pytań naraz. Spróbuj za minutę.', przeciazony: 'Claude jest teraz przeciążony. Spróbuj za chwilę.', siec: 'Połączenie z Claude się urwało. Sprawdź internet i spróbuj jeszcze raz.' };
 const baza = async t => { if ('serviceWorker' in navigator) await Promise.race([navigator.serviceWorker.ready, new Promise(ok => setTimeout(ok, 15000))]); stanBazy = t; rysuj() };
 return { K, BL, start, plik, podepnij, rysuj, baza, zsynchronizuj, _t: { pusty, zmien, wartosc, zlej, zapis, odczyt, ustawJa: x => { ja = x }, odcisk } };
 })();
@@ -1137,7 +1153,7 @@ addEventListener('popstate',()=>{if(!straz)return;straz=false;
   else{history.back();return}
   pilnuj()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;ruszyl();czuwaj();if(czeka())wyslijWszystko();if(!ses&&(widok==='dzis'||widok==='postepy'))rys()});
-KP.K.zajete=()=>czeka()||Object.values(busy).some(Boolean);KP.K.alarm=alarm;KP.K.odNowaClaude=()=>{sampleBy=false;ustalClaude()};
+KP.K.zajete=()=>czeka()||Object.values(busy).some(Boolean);KP.K.alarm=alarm;KP.K.idz=idz;KP.K.odNowaClaude=()=>{sampleBy=false;ustalClaude()};
 KP.podepnij();
 KP.start(()=>{
   baza().then(()=>{rys();return wiedza()}).then(()=>KP.baza(W.blad?'Pytania są na tym urządzeniu. Bazy wiedzy nie udało się pobrać. Otwórz aplikację ponownie z internetem.':`Cała baza jest na tym urządzeniu: ${mods.length} rozdziałów i ${pyt(lista.q.length)}. Działa bez internetu.`)).catch(()=>{$('h-tytul').textContent='Nie udało się wczytać pytań';$('h-opis').textContent='Sprawdź połączenie z internetem i otwórz aplikację ponownie.'});
