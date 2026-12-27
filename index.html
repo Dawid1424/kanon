@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4U14AxQREzmZeugpHTziB38wuHCvnofi3RyrSDneuZY=' 'sha256-/qyuV563E9Qj18MkJikuf/qXDAOaoPMp1vxAqTJ0vpE='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4U14AxQREzmZeugpHTziB38wuHCvnofi3RyrSDneuZY=' 'sha256-7A04izWEIeCJ8pPo+uFuz9bd4EPPkhZnMjJV+yyKTpc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://api.anthropic.com; base-uri 'none'; form-action 'none'">
 <title>Kanon psychologa</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
@@ -254,7 +254,7 @@ section.v{display:grid;gap:16px}
     <p class="dim sm" id="tempo"></p>
     <h2 style="margin-top:14px">Połączenia</h2>
     <div class="kp-pol"><h3>Aplikacja na tym urządzeniu</h3><p class="dim sm" id="kp-baza-stan" role="status"></p>
-      <p class="dim sm">Wersja z 27 grudnia 2026, 19:21. <span id="kp-wersja-stan" role="status"></span></p>
+      <p class="dim sm">Wersja z 27 grudnia 2026, 19:28. <span id="kp-wersja-stan" role="status"></span></p>
       <div><button class="txt sm" type="button" id="kp-nowsza">Sprawdź, czy jest nowsza</button></div></div>
     <div class="kp-pol" id="kp-post"><h3>Wspólne postępy na iPhonie i iPadzie</h3><p class="dim sm" id="kp-post-stan" role="status"></p>
       <form id="kp-post-form">
@@ -1023,11 +1023,12 @@ function uklad(){
   if(r!==KOR.classList.contains('rozm')){KOR.classList.toggle('rozm',r);if(r){t.insertBefore(l,$('e-zapas'));scrollTo(0,0)}else $('e-form').insertBefore(l,$('e-wyslij').parentNode);okno();if(r)t.scrollTop=yE}
 }
 function okno(){ // iPhone nie zmniejsza strony, gdy wysuwa się klawiatura: rozmowa dostaje dokładnie tę część ekranu, którą widać
-  const v=window.visualViewport,t=$('e-tok'),s=KOR.style;
+  const v=window.visualViewport,t=$('e-tok'),s=KOR.style,kl=!!v&&!(v.scale>1.05)&&document.activeElement===$('e-pole')&&KOR.clientHeight-v.height>40; // kl: klawiatura zasłania część strony
+  KOR.classList.toggle('pisze',kl);
   if(!KOR.classList.contains('rozm')){s.removeProperty('--vh');s.removeProperty('--vt');KOR.classList.remove('klaw');rosnij();return}
   if(v?.scale>1.05)return; // powiększone palcami: nie ruszam
   if(trzymaj&&Math.abs(t.scrollTop-yE)>2)trzymaj=false; // już przewinięte, tylko zdarzenie jeszcze nie przyszło
-  const kl=!!v&&document.activeElement===$('e-pole')&&KOR.clientHeight-v.height>40,h=t.clientHeight,dol=t.scrollTop+h;
+  const h=t.clientHeight,dol=t.scrollTop+h;
   if(kl){s.setProperty('--vt',Math.max(0,v.offsetTop)+'px');s.setProperty('--vh',v.height+'px')}
   else{s.removeProperty('--vt');if(przedK?.w===innerWidth&&KOR.clientHeight<przedK.h)s.setProperty('--vh',przedK.h+'px');else s.removeProperty('--vh')} // iOS 26 potrafi po schowaniu klawiatury podawać stare wymiary
   KOR.classList.toggle('klaw',kl);rosnij();miejsce();if(trzymaj)doPytania();else if(t.clientHeight!==h)t.scrollTop=dol-t.clientHeight; // to, co było tuż nad polem, dalej jest tuż nad polem
@@ -1258,8 +1259,8 @@ $('e-wroc').onclick=wrocE;$('e-tok').onclick=e=>{if(rozm()&&!e.target.closest('b
 $('e-tok').onscroll=()=>{if(!rozm())return;const y=$('e-tok').scrollTop;if(Math.abs(y-yE)>2)trzymaj=false;yE=y};for(const x of['touchmove','wheel'])$('e-tok').addEventListener(x,()=>{trzymaj=false},{passive:true});
 {const p=$('e-pole'),v=window.visualViewport,potem=(...L)=>L.forEach(ms=>setTimeout(okno,ms));v?.addEventListener('resize',okno);v?.addEventListener('scroll',okno);
 addEventListener('resize',()=>{if(document.activeElement!==p)przedK=null;okno()});
-p.addEventListener('focus',()=>{trzymaj=false;if(!v||KOR.clientHeight-v.height<40)przedK={w:innerWidth,h:KOR.clientHeight};KOR.classList.add('pisze');potem(60,250,500,900)});
-p.addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==p){KOR.classList.remove('pisze');if(rozm())scrollTo(0,0)}},150);potem(160,450,900)})} // z opóźnieniem, żeby przycisk nie uciekł spod palca
+p.addEventListener('focus',()=>{trzymaj=false;if(!v||KOR.clientHeight-v.height<40)przedK={w:innerWidth,h:KOR.clientHeight};potem(60,250,500,900)});
+p.addEventListener('blur',()=>{setTimeout(()=>{if(rozm()&&document.activeElement!==p)scrollTo(0,0)},150);potem(160,450,900)})} // z opóźnieniem, żeby przycisk nie uciekł spod palca
 document.addEventListener('click',e=>{
   rozwin(e);const c=s=>e.target.closest(s);let x;
   if(x=c('[data-h]'))haslo(x.dataset.h);
